@@ -1,0 +1,396 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model ActividadProyecto {
+  id_actividad    BigInt    @id @default(autoincrement())
+  id_proyecto     Int
+  id_usuario      Int?
+  tipo            String    @db.VarChar(50)
+  descripcion     String    @db.Text
+  entidad         String?   @db.VarChar(50)
+  id_entidad      BigInt?
+  fecha_actividad DateTime  @default(now())
+  Proyectos       Proyectos @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_ActividadProyecto_Proyecto")
+  Usuarios        Usuarios? @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "FK_ActividadProyecto_Usuario")
+
+  @@index([id_proyecto, fecha_actividad(sort: Desc)], map: "IX_ActividadProyecto_Proyecto_Fecha")
+}
+
+model Archivos {
+  id_archivo          BigInt               @id @default(autoincrement())
+  id_proyecto         Int
+  id_carpeta          Int?
+  nombre_archivo      String               @db.VarChar(255)
+  nombre_almacenado   String               @db.VarChar(255)
+  ruta_archivo        String               @db.VarChar(1000)
+  tipo_mime           String?              @db.VarChar(150)
+  extension           String?              @db.VarChar(20)
+  tamano_bytes        BigInt?
+  id_usuario_subida   Int
+  estado              String               @default("ACTIVO") @db.VarChar(20)
+  fecha_subida        DateTime             @default(now())
+  fecha_actualizacion DateTime             @default(now()) @updatedAt
+  CarpetasProyecto    CarpetasProyecto?    @relation(fields: [id_carpeta], references: [id_carpeta], onDelete: NoAction, onUpdate: NoAction, map: "FK_Archivos_Carpeta")
+  Proyectos           Proyectos            @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_Archivos_Proyecto")
+  Usuarios            Usuarios             @relation(fields: [id_usuario_subida], references: [id_usuario], onUpdate: NoAction, map: "FK_Archivos_Usuario")
+  ArchivosIncidencia  ArchivosIncidencia[]
+  ArchivosTarea       ArchivosTarea[]
+
+  @@index([id_proyecto], map: "IX_Archivos_Proyecto")
+}
+
+model ArchivosIncidencia {
+  id_archivo    BigInt
+  id_incidencia Int
+  Archivos      Archivos    @relation(fields: [id_archivo], references: [id_archivo], onDelete: Cascade, onUpdate: NoAction, map: "FK_ArchivosIncidencia_Archivo")
+  Incidencias   Incidencias @relation(fields: [id_incidencia], references: [id_incidencia], onUpdate: NoAction, map: "FK_ArchivosIncidencia_Incidencia")
+
+  @@id([id_archivo, id_incidencia])
+}
+
+model ArchivosTarea {
+  id_archivo BigInt
+  id_tarea   Int
+  Archivos   Archivos @relation(fields: [id_archivo], references: [id_archivo], onDelete: Cascade, onUpdate: NoAction, map: "FK_ArchivosTarea_Archivo")
+  Tareas     Tareas   @relation(fields: [id_tarea], references: [id_tarea], onUpdate: NoAction, map: "FK_ArchivosTarea_Tarea")
+
+  @@id([id_archivo, id_tarea])
+}
+
+model Auditoria {
+  id_auditoria     BigInt    @id @default(autoincrement())
+  id_usuario       Int?
+  modulo           String    @db.VarChar(100)
+  accion           String    @db.VarChar(100)
+  tabla_afectada   String?   @db.VarChar(100)
+  id_registro      BigInt?
+  descripcion      String?   @db.Text
+  datos_anteriores String?   @db.Text
+  datos_nuevos     String?   @db.Text
+  ip_address       String?   @db.VarChar(45)
+  user_agent       String?   @db.VarChar(500)
+  fecha_accion     DateTime  @default(now())
+  Usuarios         Usuarios? @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "FK_Auditoria_Usuario")
+}
+
+model CarpetasProyecto {
+  id_carpeta     Int        @id @default(autoincrement())
+  id_proyecto    Int
+  nombre         String     @db.VarChar(100)
+  descripcion    String?    @db.VarChar(255)
+  creado_por     Int
+  fecha_creacion DateTime   @default(now())
+  Archivos       Archivos[]
+  Usuarios       Usuarios   @relation(fields: [creado_por], references: [id_usuario], onUpdate: NoAction, map: "FK_CarpetasProyecto_Creador")
+  Proyectos      Proyectos  @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_CarpetasProyecto_Proyecto")
+
+  @@unique([id_proyecto, nombre], map: "UQ_CarpetasProyecto")
+}
+
+model ComentariosIncidencia {
+  id_comentario    BigInt      @id @default(autoincrement())
+  id_incidencia    Int
+  id_usuario       Int
+  comentario       String      @db.Text
+  fecha_comentario DateTime    @default(now())
+  Incidencias      Incidencias @relation(fields: [id_incidencia], references: [id_incidencia], onDelete: Cascade, onUpdate: NoAction, map: "FK_ComentariosIncidencia_Incidencia")
+  Usuarios         Usuarios    @relation(fields: [id_usuario], references: [id_usuario], onUpdate: NoAction, map: "FK_ComentariosIncidencia_Usuario")
+}
+
+model ComentariosTarea {
+  id_comentario    BigInt   @id @default(autoincrement())
+  id_tarea         Int
+  id_usuario       Int
+  comentario       String   @db.Text
+  fecha_comentario DateTime @default(now())
+  Tareas           Tareas   @relation(fields: [id_tarea], references: [id_tarea], onDelete: Cascade, onUpdate: NoAction, map: "FK_ComentariosTarea_Tarea")
+  Usuarios         Usuarios @relation(fields: [id_usuario], references: [id_usuario], onUpdate: NoAction, map: "FK_ComentariosTarea_Usuario")
+}
+
+model DependenciasTarea {
+  id_dependencia                                    Int      @id @default(autoincrement())
+  id_tarea_origen                                   Int
+  id_tarea_destino                                  Int
+  tipo_dependencia                                  String   @default("Fin a Inicio") @db.VarChar(30)
+  fecha_creacion                                    DateTime @default(now())
+  Tareas_DependenciasTarea_id_tarea_destinoToTareas Tareas   @relation("DependenciasTarea_id_tarea_destinoToTareas", fields: [id_tarea_destino], references: [id_tarea], onUpdate: NoAction, map: "FK_DependenciasTarea_Destino")
+  Tareas_DependenciasTarea_id_tarea_origenToTareas  Tareas   @relation("DependenciasTarea_id_tarea_origenToTareas", fields: [id_tarea_origen], references: [id_tarea], onUpdate: NoAction, map: "FK_DependenciasTarea_Origen")
+
+  @@unique([id_tarea_origen, id_tarea_destino], map: "UQ_DependenciasTarea")
+}
+
+model EtiquetasProyecto {
+  id_etiqueta    Int       @id @default(autoincrement())
+  id_proyecto    Int
+  nombre         String    @db.VarChar(50)
+  fecha_creacion DateTime  @default(now())
+  Proyectos      Proyectos @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_EtiquetasProyecto_Proyecto")
+
+  @@unique([id_proyecto, nombre], map: "UQ_EtiquetasProyecto")
+}
+
+model HistorialIncidencias {
+  id_historial    BigInt      @id @default(autoincrement())
+  id_incidencia   Int
+  id_usuario      Int?
+  tipo_evento     String      @db.VarChar(40)
+  estado_anterior String?     @db.VarChar(30)
+  estado_nuevo    String?     @db.VarChar(30)
+  comentario      String?     @db.Text
+  fecha_cambio    DateTime    @default(now())
+  Incidencias     Incidencias @relation(fields: [id_incidencia], references: [id_incidencia], onDelete: Cascade, onUpdate: NoAction, map: "FK_HistorialIncidencias_Incidencia")
+  Usuarios        Usuarios?   @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "FK_HistorialIncidencias_Usuario")
+}
+
+model HistorialTareas {
+  id_historial     BigInt    @id @default(autoincrement())
+  id_tarea         Int
+  id_usuario       Int?
+  tipo_evento      String    @db.VarChar(40)
+  campo_modificado String?   @db.VarChar(100)
+  valor_anterior   String?   @db.Text
+  valor_nuevo      String?   @db.Text
+  comentario       String?   @db.Text
+  fecha_cambio     DateTime  @default(now())
+  Tareas           Tareas    @relation(fields: [id_tarea], references: [id_tarea], onDelete: Cascade, onUpdate: NoAction, map: "FK_HistorialTareas_Tarea")
+  Usuarios         Usuarios? @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "FK_HistorialTareas_Usuario")
+}
+
+model Incidencias {
+  id_incidencia                                 Int                     @id @default(autoincrement())
+  id_proyecto                                   Int
+  id_tarea                                      Int?
+  id_sprint                                     Int?
+  titulo                                        String                  @db.VarChar(200)
+  descripcion                                   String                  @db.Text
+  posible_causa                                 String?                 @db.Text
+  solucion_propuesta                            String?                 @db.Text
+  prioridad                                     String                  @default("Media") @db.VarChar(20)
+  estado                                        String                  @default("Abierta") @db.VarChar(30)
+  id_reportador                                 Int
+  id_responsable                                Int?
+  fecha_reporte                                 DateTime                @default(now())
+  fecha_resolucion                              DateTime?
+  fecha_creacion                                DateTime                @default(now())
+  fecha_actualizacion                           DateTime                @default(now()) @updatedAt
+  ArchivosIncidencia                            ArchivosIncidencia[]
+  ComentariosIncidencia                         ComentariosIncidencia[]
+  HistorialIncidencias                          HistorialIncidencias[]
+  Proyectos                                     Proyectos               @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_Incidencias_Proyecto")
+  Usuarios_Incidencias_id_reportadorToUsuarios  Usuarios                @relation("Incidencias_id_reportadorToUsuarios", fields: [id_reportador], references: [id_usuario], onUpdate: NoAction, map: "FK_Incidencias_Reportador")
+  Usuarios_Incidencias_id_responsableToUsuarios Usuarios?               @relation("Incidencias_id_responsableToUsuarios", fields: [id_responsable], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "FK_Incidencias_Responsable")
+  Sprints                                       Sprints?                @relation(fields: [id_sprint], references: [id_sprint], onDelete: NoAction, onUpdate: NoAction, map: "FK_Incidencias_Sprint")
+  Tareas                                        Tareas?                 @relation(fields: [id_tarea], references: [id_tarea], onDelete: NoAction, onUpdate: NoAction, map: "FK_Incidencias_Tarea")
+  Notificaciones                                Notificaciones[]
+
+  @@index([id_proyecto], map: "IX_Incidencias_Proyecto")
+}
+
+model InvitacionesProyecto {
+  id_invitacion                                           BigInt           @id @default(autoincrement())
+  id_proyecto                                             Int
+  id_invitado                                             Int
+  id_invitado_por                                         Int
+  rol_propuesto                                           String           @db.VarChar(30)
+  cargo_propuesto                                         String?          @db.VarChar(100)
+  mensaje                                                 String?          @db.VarChar(500)
+  estado                                                  String           @default("PENDIENTE") @db.VarChar(20)
+  fecha_invitacion                                        DateTime         @default(now())
+  fecha_respuesta                                         DateTime?
+  Usuarios_InvitacionesProyecto_id_invitadoToUsuarios     Usuarios         @relation("InvitacionesProyecto_id_invitadoToUsuarios", fields: [id_invitado], references: [id_usuario], onUpdate: NoAction, map: "FK_InvitacionesProyecto_Invitado")
+  Usuarios_InvitacionesProyecto_id_invitado_porToUsuarios Usuarios         @relation("InvitacionesProyecto_id_invitado_porToUsuarios", fields: [id_invitado_por], references: [id_usuario], onUpdate: NoAction, map: "FK_InvitacionesProyecto_Invitador")
+  Proyectos                                               Proyectos        @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_InvitacionesProyecto_Proyecto")
+  Notificaciones                                          Notificaciones[]
+
+  @@unique([id_proyecto, id_invitado], map: "UX_InvitacionesProyecto_Pendiente", where: raw("estado = 'PENDIENTE'"))
+}
+
+model MiembrosProyecto {
+  id_miembro      Int       @id @default(autoincrement())
+  id_proyecto     Int
+  id_usuario      Int
+  rol_en_proyecto String    @db.VarChar(30)
+  cargo           String?   @db.VarChar(100)
+  estado          String    @default("ACTIVO") @db.VarChar(20)
+  fecha_union     DateTime  @default(now())
+  fecha_salida    DateTime?
+  Proyectos       Proyectos @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_MiembrosProyecto_Proyecto")
+  Usuarios        Usuarios  @relation(fields: [id_usuario], references: [id_usuario], onUpdate: NoAction, map: "FK_MiembrosProyecto_Usuario")
+
+  @@unique([id_proyecto, id_usuario], map: "UQ_MiembrosProyecto")
+  @@index([id_proyecto], map: "IX_MiembrosProyecto_Proyecto")
+  @@index([id_usuario], map: "IX_MiembrosProyecto_Usuario")
+}
+
+model Notificaciones {
+  id_notificacion      BigInt                @id @default(autoincrement())
+  id_usuario           Int
+  tipo                 String                @db.VarChar(50)
+  titulo               String                @db.VarChar(200)
+  mensaje              String                @db.Text
+  id_proyecto          Int?
+  id_invitacion        BigInt?
+  id_tarea             Int?
+  id_incidencia        Int?
+  leida                Boolean               @default(false)
+  fecha_creacion       DateTime              @default(now())
+  fecha_lectura        DateTime?
+  Incidencias          Incidencias?          @relation(fields: [id_incidencia], references: [id_incidencia], onDelete: NoAction, onUpdate: NoAction, map: "FK_Notificaciones_Incidencia")
+  InvitacionesProyecto InvitacionesProyecto? @relation(fields: [id_invitacion], references: [id_invitacion], onDelete: NoAction, onUpdate: NoAction, map: "FK_Notificaciones_Invitacion")
+  Proyectos            Proyectos?            @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: NoAction, onUpdate: NoAction, map: "FK_Notificaciones_Proyecto")
+  Tareas               Tareas?               @relation(fields: [id_tarea], references: [id_tarea], onDelete: NoAction, onUpdate: NoAction, map: "FK_Notificaciones_Tarea")
+  Usuarios             Usuarios              @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "FK_Notificaciones_Usuario")
+
+  @@index([id_usuario, leida], map: "IX_Notificaciones_Usuario_Leida")
+}
+
+model Proyectos {
+  id_proyecto          Int                    @id @default(autoincrement())
+  nombre               String                 @db.VarChar(150)
+  descripcion          String?                @db.Text
+  objetivos            String?                @db.Text
+  cliente              String?                @db.VarChar(150)
+  fecha_inicio         DateTime               @db.Date
+  fecha_fin            DateTime               @db.Date
+  prioridad            String                 @default("Media") @db.VarChar(20)
+  estado               String                 @default("Planificado") @db.VarChar(30)
+  id_creador           Int
+  fecha_creacion       DateTime               @default(now())
+  fecha_actualizacion  DateTime               @default(now()) @updatedAt
+  ActividadProyecto    ActividadProyecto[]
+  Archivos             Archivos[]
+  CarpetasProyecto     CarpetasProyecto[]
+  EtiquetasProyecto    EtiquetasProyecto[]
+  Incidencias          Incidencias[]
+  InvitacionesProyecto InvitacionesProyecto[]
+  MiembrosProyecto     MiembrosProyecto[]
+  Notificaciones       Notificaciones[]
+  Usuarios             Usuarios               @relation(fields: [id_creador], references: [id_usuario], onUpdate: NoAction, map: "FK_Proyectos_Creador")
+  Sprints              Sprints[]
+  Tareas               Tareas[]
+  MensajesProyecto     MensajesProyecto[]
+
+  @@index([id_creador], map: "IX_Proyectos_Creador")
+}
+
+model Sprints {
+  id_sprint           Int           @id @default(autoincrement())
+  id_proyecto         Int
+  nombre              String        @db.VarChar(100)
+  objetivo            String?       @db.Text
+  fecha_inicio        DateTime      @db.Date
+  fecha_fin           DateTime      @db.Date
+  estado              String        @default("NO_INICIADO") @db.VarChar(30)
+  creado_por          Int
+  fecha_creacion      DateTime      @default(now())
+  fecha_actualizacion DateTime      @default(now()) @updatedAt
+  Incidencias         Incidencias[]
+  Usuarios            Usuarios      @relation(fields: [creado_por], references: [id_usuario], onUpdate: NoAction, map: "FK_Sprints_Creador")
+  Proyectos           Proyectos     @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_Sprints_Proyecto")
+  Tareas              Tareas[]
+
+  @@unique([id_proyecto, nombre], map: "UQ_Sprints_Nombre")
+  @@index([id_proyecto], map: "IX_Sprints_Proyecto")
+}
+
+model Tareas {
+  id_tarea                                                     Int                 @id @default(autoincrement())
+  id_proyecto                                                  Int
+  id_sprint                                                    Int?
+  titulo                                                       String              @db.VarChar(200)
+  descripcion                                                  String?             @db.Text
+  prioridad                                                    String              @default("Media") @db.VarChar(20)
+  estado                                                       String              @default("Pendiente") @db.VarChar(30)
+  porcentaje_avance                                            Decimal             @default(0) @db.Decimal(5, 2)
+  fecha_inicio                                                 DateTime?           @db.Date
+  fecha_limite                                                 DateTime?           @db.Date
+  id_responsable                                               Int?
+  creado_por                                                   Int
+  fecha_creacion                                               DateTime            @default(now())
+  fecha_actualizacion                                          DateTime            @default(now()) @updatedAt
+  ArchivosTarea                                                ArchivosTarea[]
+  ComentariosTarea                                             ComentariosTarea[]
+  DependenciasTarea_DependenciasTarea_id_tarea_destinoToTareas DependenciasTarea[] @relation("DependenciasTarea_id_tarea_destinoToTareas")
+  DependenciasTarea_DependenciasTarea_id_tarea_origenToTareas  DependenciasTarea[] @relation("DependenciasTarea_id_tarea_origenToTareas")
+  HistorialTareas                                              HistorialTareas[]
+  Incidencias                                                  Incidencias[]
+  Notificaciones                                               Notificaciones[]
+  Usuarios_Tareas_creado_porToUsuarios                         Usuarios            @relation("Tareas_creado_porToUsuarios", fields: [creado_por], references: [id_usuario], onUpdate: NoAction, map: "FK_Tareas_Creador")
+  Proyectos                                                    Proyectos           @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction, map: "FK_Tareas_Proyecto")
+  Usuarios_Tareas_id_responsableToUsuarios                     Usuarios?           @relation("Tareas_id_responsableToUsuarios", fields: [id_responsable], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tareas_Responsable")
+  Sprints                                                      Sprints?            @relation(fields: [id_sprint], references: [id_sprint], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tareas_Sprint")
+
+  @@index([estado], map: "IX_Tareas_Estado")
+  @@index([id_proyecto], map: "IX_Tareas_Proyecto")
+  @@index([id_responsable], map: "IX_Tareas_Responsable")
+  @@index([id_sprint], map: "IX_Tareas_Sprint")
+}
+
+model TokensRecuperacion {
+  id_token         BigInt    @id @default(autoincrement())
+  id_usuario       Int
+  token_hash       String    @unique(map: "UQ_TokensRecuperacion_Token") @db.VarChar(255)
+  fecha_creacion   DateTime  @default(now())
+  fecha_expiracion DateTime
+  fecha_uso        DateTime?
+  estado           String    @default("ACTIVO") @db.VarChar(20)
+  Usuarios         Usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade, onUpdate: NoAction, map: "FK_TokensRecuperacion_Usuario")
+}
+
+model Usuarios {
+  id_usuario                                                          Int                     @id @default(autoincrement())
+  nombre_completo                                                     String                  @db.VarChar(120)
+  dni                                                                 String?                 @unique(map: "UQ_Usuarios_DNI") @db.Char(8)
+  email                                                               String                  @unique(map: "UQ_Usuarios_Email") @db.VarChar(150)
+  telefono                                                            String?                 @db.VarChar(20)
+  password_hash                                                       String                  @db.VarChar(255)
+  foto_perfil                                                         String?                 @db.VarChar(500)
+  estado                                                              String                  @default("ACTIVO") @db.VarChar(20)
+  ultimo_acceso                                                       DateTime?
+  fecha_creacion                                                      DateTime                @default(now())
+  fecha_actualizacion                                                 DateTime                @default(now()) @updatedAt
+  ActividadProyecto                                                   ActividadProyecto[]
+  Archivos                                                            Archivos[]
+  Auditoria                                                           Auditoria[]
+  CarpetasProyecto                                                    CarpetasProyecto[]
+  ComentariosIncidencia                                               ComentariosIncidencia[]
+  ComentariosTarea                                                    ComentariosTarea[]
+  HistorialIncidencias                                                HistorialIncidencias[]
+  HistorialTareas                                                     HistorialTareas[]
+  Incidencias_Incidencias_id_reportadorToUsuarios                     Incidencias[]           @relation("Incidencias_id_reportadorToUsuarios")
+  Incidencias_Incidencias_id_responsableToUsuarios                    Incidencias[]           @relation("Incidencias_id_responsableToUsuarios")
+  InvitacionesProyecto_InvitacionesProyecto_id_invitadoToUsuarios     InvitacionesProyecto[]  @relation("InvitacionesProyecto_id_invitadoToUsuarios")
+  InvitacionesProyecto_InvitacionesProyecto_id_invitado_porToUsuarios InvitacionesProyecto[]  @relation("InvitacionesProyecto_id_invitado_porToUsuarios")
+  MiembrosProyecto                                                    MiembrosProyecto[]
+  Notificaciones                                                      Notificaciones[]
+  Proyectos                                                           Proyectos[]
+  Sprints                                                             Sprints[]
+  Tareas_Tareas_creado_porToUsuarios                                  Tareas[]                @relation("Tareas_creado_porToUsuarios")
+  Tareas_Tareas_id_responsableToUsuarios                              Tareas[]                @relation("Tareas_id_responsableToUsuarios")
+  TokensRecuperacion                                                  TokensRecuperacion[]
+  MensajesProyecto                                                    MensajesProyecto[]
+
+  @@index([email], map: "IX_Usuarios_Email")
+}
+
+model MensajesProyecto {
+  id_mensaje      Int      @id @default(autoincrement())
+  id_proyecto     Int
+  id_usuario      Int
+  id_destinatario Int?
+  contenido       String   @db.VarChar(2000)
+  fecha_envio     DateTime @default(now())
+
+  Proyectos Proyectos @relation(fields: [id_proyecto], references: [id_proyecto], onDelete: Cascade, onUpdate: NoAction)
+  Usuarios  Usuarios  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([id_proyecto, fecha_envio])
+  @@index([id_proyecto, id_destinatario])
+}
